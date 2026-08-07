@@ -33,6 +33,50 @@ input:focus-visible + .option-content,
 
 .app-shell { min-height: 100vh; }
 
+.welcome-screen {
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  place-items: center;
+  overflow: hidden;
+  background: #0b2d5d url("assets/doki-night.webp") 50% 50% / cover no-repeat;
+}
+.welcome-shade { position: absolute; inset: 0; background: rgba(4, 18, 44, .24); }
+.welcome-content {
+  position: relative;
+  z-index: 1;
+  width: min(560px, calc(100% - 40px));
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 2px 16px rgba(0, 13, 35, .48);
+}
+.welcome-kicker { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+.welcome-title { margin: 0 0 24px; font-size: 72px; line-height: 1; letter-spacing: 0; }
+.welcome-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 62px;
+  max-width: 100%;
+  padding: 14px 22px;
+  border: 2px solid rgba(255, 255, 255, .9);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .94);
+  box-shadow: 0 16px 36px rgba(0, 18, 47, .28);
+  color: var(--green-dark);
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-shadow: none;
+  cursor: pointer;
+  transition: transform .18s ease, background-color .18s ease;
+}
+.welcome-button:hover { transform: translateY(-2px); background: #fff; }
+.welcome-button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+.welcome-arrow { flex: 0 0 auto; font-size: 24px; line-height: 1; }
+
 .topbar {
   min-height: 64px;
   border-bottom: 1px solid var(--line);
@@ -140,14 +184,18 @@ input:focus-visible + .option-content,
 .stat { padding: 15px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
 .stat strong { display: block; margin-bottom: 4px; font-size: 22px; font-variant-numeric: tabular-nums; }
 .stat span { color: var(--muted); font-size: 13px; }
-.wrong-title { margin: 0 0 14px; font-size: 20px; }
-.wrong-empty { padding: 20px; border: 1px solid #b9d7c5; border-radius: 6px; background: var(--green-soft); color: var(--green-dark); }
-.wrong-card { margin-bottom: 13px; padding: 20px; border: 1px solid #edc4c0; border-left: 4px solid var(--red); border-radius: 6px; background: var(--paper); }
-.wrong-card h3 { margin: 0 0 10px; font-size: 15px; color: var(--red); }
-.wrong-card p { margin: 0 0 12px; line-height: 1.65; }
+.review-title { margin: 0 0 14px; font-size: 20px; }
+.result-card { margin-bottom: 13px; padding: 20px; border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 6px; background: var(--paper); }
+.result-card.is-wrong { border-color: #edc4c0; border-left-color: var(--red); }
+.result-card h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 10px; color: var(--green-dark); font-size: 15px; }
+.result-card.is-wrong h3 { color: var(--red); }
+.result-card p { margin: 0 0 12px; line-height: 1.65; }
+.result-status { flex: 0 0 auto; padding: 4px 7px; border-radius: 4px; background: var(--green-soft); font-size: 12px; }
+.result-card.is-wrong .result-status { background: var(--red-soft); }
 .answer-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .answer-pair div { padding: 10px; border-radius: 4px; font-size: 14px; line-height: 1.5; }
 .your-answer { background: var(--red-soft); color: #84231d; }
+.result-card.is-correct .your-answer { background: var(--green-soft); color: var(--green-dark); }
 .right-answer { background: var(--green-soft); color: var(--green-dark); }
 .result-actions { display: flex; gap: 10px; margin-top: 26px; }
 
@@ -164,6 +212,10 @@ input:focus-visible + .option-content,
 }
 
 @media (max-width: 560px) {
+  .welcome-screen { background-position: 72% 50%; }
+  .welcome-content { align-self: start; margin-top: 15vh; }
+  .welcome-title { margin-bottom: 18px; font-size: 48px; }
+  .welcome-button { width: 100%; min-height: 58px; padding: 12px 15px; font-size: 17px; }
   .topbar-inner { min-height: 58px; }
   .brand { font-size: 15px; }
   .brand-mark { width: 25px; height: 25px; }
@@ -179,5 +231,10 @@ input:focus-visible + .option-content,
   .result-stats { grid-template-columns: repeat(3, 1fr); gap: 7px; }
   .stat { padding: 12px 8px; }
   .answer-pair { grid-template-columns: 1fr; }
+  .result-card h3 { align-items: flex-start; }
   .result-actions { flex-direction: column; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-button { transition: none; }
 }

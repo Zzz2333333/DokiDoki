@@ -3,7 +3,7 @@
   const questionBank = window.QUESTION_BANK;
   const examSize = { single: 50, multiple: 20, true_false: 30 };
   const typeLabels = { single: "单选题", multiple: "多选题", true_false: "判断题" };
-  let state = { view: "home", exam: null, answers: {}, startedAt: null, timer: null };
+  let state = { view: "welcome", exam: null, answers: {}, startedAt: null, timer: null };
 
   function escapeHtml(value) {
     return String(value)
@@ -43,6 +43,21 @@
   function getCounts(bank) {
     const groups = questionBank.banks[bank].questions;
     return `${groups.single.length} 道单选，${groups.multiple.length} 道多选，${groups.true_false.length} 道判断`;
+  }
+
+  function renderWelcome() {
+    clearInterval(state.timer);
+    state.timer = null;
+    app.innerHTML = `<section class="welcome-screen">
+      <div class="welcome-shade" aria-hidden="true"></div>
+      <div class="welcome-content">
+        <p class="welcome-kicker">工会知识题库</p>
+        <h1 class="welcome-title">Doki</h1>
+        <button class="welcome-button" data-action="enter">
+          <span>Doki的答题训练小助手</span><span class="welcome-arrow" aria-hidden="true">&#8594;</span>
+        </button>
+      </div>
+    </section>`;
   }
 
   function renderHome() {
@@ -201,12 +216,12 @@
     const wrong = details.filter((item) => !item.correct);
     app.innerHTML = `<div class="app-shell">${topbar("")}
       <section class="result-wrap">
-        <div class="result-head"><div><p class="eyebrow">${state.exam.name}</p><h1 class="result-title">本次训练完成</h1><p class="result-copy">用时 ${formatTime(duration)}，以下是本次作答结果与错题回顾。</p></div>
+        <div class="result-head"><div><p class="eyebrow">${state.exam.name}</p><h1 class="result-title">本次训练完成</h1><p class="result-copy">用时 ${formatTime(duration)}，以下是全部 100 题的作答结果与正确答案。</p></div>
           <div class="score-panel"><p class="score-label">本次得分</p><div class="score">${correct}<small> / 100</small></div><p class="score-note">每题 1 分，按正确题数计分</p></div>
         </div>
         <div class="result-stats"><div class="stat"><strong>${correct}</strong><span>答对</span></div><div class="stat"><strong>${wrong.length}</strong><span>答错</span></div><div class="stat"><strong>${unanswered}</strong><span>未作答</span></div></div>
-        <h2 class="wrong-title">错题与正确答案</h2>
-        <div>${wrong.length ? wrong.map(({ question, answer }, index) => `<article class="wrong-card"><h3>${index + 1}. ${typeLabels[question.type]}</h3><p>${escapeHtml(question.prompt)}</p><div class="answer-pair"><div class="your-answer"><strong>你的答案</strong><br>${escapeHtml(answerText(question, answer, "未作答"))}</div><div class="right-answer"><strong>正确答案</strong><br>${escapeHtml(answerText(question, question.type === "true_false" ? String(question.answer) : question.answer.split(""), ""))}</div></div></article>`).join("") : '<div class="wrong-empty">全部答对，本次没有错题。</div>'}</div>
+        <h2 class="review-title">全部答题明细</h2>
+        <div>${details.map(({ question, answer, correct: isAnswerCorrect }, index) => `<article class="result-card ${isAnswerCorrect ? "is-correct" : "is-wrong"}"><h3><span>${index + 1}. ${typeLabels[question.type]}</span><span class="result-status">${isAnswerCorrect ? "回答正确" : "回答错误"}</span></h3><p>${escapeHtml(question.prompt)}</p><div class="answer-pair"><div class="your-answer"><strong>你的答案</strong><br>${escapeHtml(answerText(question, answer, "未作答"))}</div><div class="right-answer"><strong>正确答案</strong><br>${escapeHtml(answerText(question, question.type === "true_false" ? String(question.answer) : question.answer.split(""), ""))}</div></div></article>`).join("")}</div>
         <div class="result-actions"><button class="primary-button" data-action="restart">再次随机组卷</button><button class="secondary-button" data-action="home">返回题库选择</button></div>
       </section>
     </div>`;
@@ -216,6 +231,7 @@
     const button = event.target.closest("[data-action]");
     if (!button) return;
     const { action, bank } = button.dataset;
+    if (action === "enter") { state.view = "home"; renderHome(); window.scrollTo({ top: 0 }); }
     if (action === "start") startExam(bank);
     if (action === "submit") submitExam();
     if (action === "restart") startExam(state.exam.bank);
@@ -226,5 +242,5 @@
     if (event.target.matches("input[data-question]")) handleAnswer(event.target);
   });
 
-  renderHome();
+  renderWelcome();
 }());
