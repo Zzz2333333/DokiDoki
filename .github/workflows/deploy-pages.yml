@@ -30,6 +30,7 @@ jobs:
           mkdir site
           cp index.html app.js styles.css site/
           cp -R data site/data
+          cp -R assets site/assets
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
