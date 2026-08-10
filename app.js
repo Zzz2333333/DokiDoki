@@ -120,6 +120,10 @@
     }).length;
   }
 
+  function hasAnswer(answer) {
+    return Array.isArray(answer) ? answer.length > 0 : Boolean(answer);
+  }
+
   function currentScore() {
     return Object.values(state.feedback).filter((item) => item?.correct).length;
   }
@@ -255,6 +259,7 @@
     const questions = getAllQuestions();
     const details = questions.map((question, index) => ({ number: index + 1, question, answer: state.answers[question.id], correct: isCorrect(question, state.answers[question.id]) }));
     state.result = { details, duration: elapsedSeconds() };
+    state.resultFilter = "all";
     state.view = "result";
     renderResults();
   }
@@ -262,20 +267,30 @@
   function renderResults() {
     const { details, duration } = state.result;
     const correct = details.filter((item) => item.correct).length;
-    const unanswered = details.filter((item) => !item.answer || (Array.isArray(item.answer) && item.answer.length === 0)).length;
-    const wrong = details.filter((item) => !item.correct);
-    const resultCard = ({ number, question, answer, correct: isAnswerCorrect }) => `<article class="result-card ${isAnswerCorrect ? "is-correct" : "is-wrong"}"><h3><span>${number}. ${typeLabels[question.type]}</span><span class="result-status">${isAnswerCorrect ? "回答正确" : "回答错误"}</span></h3><p>${escapeHtml(question.prompt)}</p><div class="answer-pair"><div class="your-answer"><strong>你的答案</strong><br>${escapeHtml(answerText(question, answer, "未作答"))}</div><div class="right-answer"><strong>正确答案</strong><br>${escapeHtml(answerText(question, question.type === "true_false" ? String(question.answer) : question.answer.split(""), ""))}</div></div></article>`;
+    const unanswered = details.filter((item) => !hasAnswer(item.answer)).length;
+    const wrong = details.filter((item) => hasAnswer(item.answer) && !item.correct);
+    const filter = state.resultFilter || "all";
+    const filterLabels = { all: "全部答题情况", correct: "答对题目", wrong: "答错题目", unanswered: "未作答题目" };
+    const selectedDetails = filter === "correct" ? details.filter((item) => item.correct)
+      : filter === "wrong" ? wrong
+        : filter === "unanswered" ? details.filter((item) => !hasAnswer(item.answer))
+          : details;
+    const resultCard = ({ number, question, answer, correct: isAnswerCorrect }) => {
+      const answered = hasAnswer(answer);
+      const statusClass = answered ? (isAnswerCorrect ? "is-correct" : "is-wrong") : "is-unanswered";
+      const statusText = answered ? (isAnswerCorrect ? "回答正确" : "回答错误") : "未作答";
+      return `<article class="result-card ${statusClass}"><h3><span>${number}. ${typeLabels[question.type]}</span><span class="result-status">${statusText}</span></h3><p>${escapeHtml(question.prompt)}</p><div class="answer-pair"><div class="your-answer"><strong>你的答案</strong><br>${escapeHtml(answerText(question, answer, "未作答"))}</div><div class="right-answer"><strong>正确答案</strong><br>${escapeHtml(answerText(question, question.type === "true_false" ? String(question.answer) : question.answer.split(""), ""))}</div></div></article>`;
+    };
+    const wrongSummary = wrong.length ? wrong.map(resultCard).join("") : '<div class="wrong-empty">本次没有答错题目。</div>';
     app.innerHTML = `<div class="app-shell">${topbar("")}
       <section class="result-wrap">
         <div class="result-head"><div><p class="eyebrow">${state.exam.name}</p><h1 class="result-title">本次训练完成</h1><p class="result-copy">用时 ${formatTime(duration)}，以下是全部 100 题的作答结果与正确答案。</p></div>
           <div class="score-panel"><p class="score-label">本次得分</p><div class="score">${correct}<small> / 100</small></div><p class="score-note">每题 1 分，按正确题数计分</p></div>
         </div>
-        <div class="result-stats"><div class="stat"><strong>${correct}</strong><span>答对</span></div><div class="stat"><strong>${wrong.length}</strong><span>答错</span></div><div class="stat"><strong>${unanswered}</strong><span>未作答</span></div></div>
-        <h2 class="wrong-title">错题统计（${wrong.length} 题）</h2>
-        <p class="wrong-summary-copy">集中回顾答错或未作答的题目，下面标注了你的答案和正确答案。</p>
-        <div class="wrong-list">${wrong.length ? wrong.map(resultCard).join("") : '<div class="wrong-empty">本次全部答对，没有错题。</div>'}</div>
-        <h2 class="review-title">全部答题明细</h2>
-        <div>${details.map(resultCard).join("")}</div>
+        <div class="result-stats"><button type="button" class="stat${filter === "all" ? " is-selected" : ""}" data-action="filter-result" data-filter="all"><strong>${details.length}</strong><span>全部</span></button><button type="button" class="stat${filter === "correct" ? " is-selected" : ""}" data-action="filter-result" data-filter="correct"><strong>${correct}</strong><span>答对</span></button><button type="button" class="stat${filter === "wrong" ? " is-selected" : ""}" data-action="filter-result" data-filter="wrong"><strong>${wrong.length}</strong><span>答错</span></button><button type="button" class="stat${filter === "unanswered" ? " is-selected" : ""}" data-action="filter-result" data-filter="unanswered"><strong>${unanswered}</strong><span>未作答</span></button></div>
+        ${filter === "all" ? `<h2 class="wrong-title">错题统计（${wrong.length} 题）</h2><p class="wrong-summary-copy">集中回顾本次实际答错的题目，下面标注了你的答案和正确答案。</p><div class="wrong-list">${wrongSummary}</div>` : ""}
+        <div class="review-heading"><h2 class="review-title">${filterLabels[filter]}</h2><span>${selectedDetails.length} 题</span></div>
+        <div class="filtered-results">${selectedDetails.map(resultCard).join("") || '<div class="wrong-empty">这里暂时没有题目。</div>'}</div>
         <div class="result-actions"><button class="primary-button" data-action="restart">再次随机组卷</button><button class="secondary-button" data-action="home">返回题库选择</button></div>
       </section>
     </div>`;
@@ -288,6 +303,11 @@
     if (action === "enter") { state.view = "home"; renderHome(); window.scrollTo({ top: 0 }); }
     if (action === "start") startExam(bank);
     if (action === "submit") submitExam();
+    if (action === "filter-result") {
+      state.resultFilter = button.dataset.filter || "all";
+      renderResults();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
     if (action === "check") {
       const question = getAllQuestions().find((item) => item.id === button.dataset.question);
       if (question) checkQuestion(question);
