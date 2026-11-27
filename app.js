@@ -1,9 +1,10 @@
 (function () {
   const app = document.getElementById("app");
   const questionBank = window.QUESTION_BANK;
+  const databricksBank = window.DATABRICKS_BANK;
   const examSize = { single: 50, multiple: 20, true_false: 30 };
   const typeLabels = { single: "单选题", multiple: "多选题", true_false: "判断题" };
-  const optionLabels = ["A", "B", "C", "D"];
+  const optionLabels = ["A", "B", "C", "D", "E"];
   let state = { view: "welcome", exam: null, answers: {}, feedback: {}, startedAt: null, timer: null };
 
   function escapeHtml(value) {
@@ -55,8 +56,8 @@
   }
 
   function getCounts(bank) {
-    const groups = questionBank.banks[bank].questions;
-    return `${groups.single.length} 道单选，${groups.multiple.length} 道多选，${groups.true_false.length} 道判断`;
+    const groups = bank.questions;
+    return `${groups.single.length} 道单选，${groups.multiple.length} 道多选，${groups.true_false?.length || 0} 道判断`;
   }
 
   function renderWelcome() {
@@ -81,17 +82,18 @@
       <section class="home-inner">
         <p class="eyebrow">随机组卷训练</p>
         <h1 class="home-title">选择题库，开始一次 100 题专项训练</h1>
-        <p class="home-copy">每次从同一题型中随机抽题，依次完成单选、多选与判断。每题作答后即时查看对错，交卷后查看得分、错题统计和正确答案。</p>
+        <p class="home-copy">基层题库按单选、多选和判断组卷。Databricks 从 280 道认证练习题中随机抽取 100 题，作答后显示题目和答案的中英对照。</p>
         <div class="bank-grid">
-          ${["base", "senior"].map((bank) => {
-            const data = questionBank.banks[bank];
-            const groups = data.questions;
-            return `<article class="bank-card" data-bank="${bank}">
-              <p class="bank-kicker">省总工会业务知识题库</p>
-              <h2 class="bank-name">${data.name}</h2>
-              <p class="bank-detail">${getCounts(bank)}</p>
-              <div class="bank-metrics"><span>50 单选</span><span>20 多选</span><span>30 判断</span></div>
-              <button class="primary-button" data-action="start" data-bank="${bank}">开始训练</button>
+          ${[
+            { id: "base", title: "基层问题练习", kicker: "工会知识题库", data: questionBank.banks.base, detail: getCounts(questionBank.banks.base), metrics: ["50 单选", "20 多选", "30 判断"] },
+            { id: "databricks", title: "Databricks 练习", kicker: "Certified Data Engineer Associate", data: databricksBank, detail: "280 道中英对照题", metrics: ["随机抽取 100 题", "答题后查看中文"] },
+          ].map(({ id, title, kicker, detail, metrics, data }) => {
+            return `<article class="bank-card" data-bank="${id}">
+              <p class="bank-kicker">${kicker}</p>
+              <h2 class="bank-name">${title}</h2>
+              <p class="bank-detail">${detail}</p>
+              <div class="bank-metrics">${metrics.map((metric) => `<span>${metric}</span>`).join("")}</div>
+              <button class="primary-button" data-action="start" data-bank="${id}">开始练习</button>
             </article>`;
           }).join("")}
         </div>
@@ -100,11 +102,17 @@
   }
 
   function startExam(bank) {
-    const bankData = questionBank.banks[bank];
+    const bankData = bank === "databricks" ? databricksBank : questionBank.banks.base;
     const groups = {};
-    Object.keys(examSize).forEach((type) => {
-      groups[type] = shuffle(bankData.questions[type]).slice(0, examSize[type]).map(randomizeOptions);
-    });
+    if (bank === "databricks") {
+      for (const question of shuffle(Object.values(bankData.questions).flat()).slice(0, 100)) {
+        (groups[question.type] ||= []).push(randomizeOptions(question));
+      }
+    } else {
+      Object.keys(examSize).forEach((type) => {
+        groups[type] = shuffle(bankData.questions[type]).slice(0, examSize[type]).map(randomizeOptions);
+      });
+    }
     state = { view: "quiz", exam: { bank, name: bankData.name, groups }, answers: {}, feedback: {}, startedAt: Date.now(), timer: null };
     renderQuiz();
   }
@@ -209,7 +217,11 @@
     const answerLabel = feedback.correct ? "回答正确，得 1 分" : `回答错误，正确答案：${answerText(question, question.type === "true_false" ? String(question.answer) : question.answer.split(""), "")}`;
     card.classList.add(feedback.correct ? "is-correct" : "is-wrong");
     feedbackElement.classList.add(feedback.correct ? "is-correct" : "is-wrong");
-    feedbackElement.textContent = answerLabel;
+    if (question.promptZh) {
+      feedbackElement.innerHTML = `${escapeHtml(answerLabel)}<div class="translation-block"><p><strong>题目中文：</strong>${escapeHtml(question.promptZh)}</p><p><strong>正确答案中文：</strong>${escapeHtml(answerTextZh(question, question.answer.split("")))}</p></div>`;
+    } else {
+      feedbackElement.textContent = answerLabel;
+    }
   }
 
   function checkQuestion(question) {
@@ -253,6 +265,13 @@
     }).join("；");
   }
 
+  function answerTextZh(question, answer) {
+    return answer.map((key) => {
+      const option = question.options.find((item) => item.key === key);
+      return option ? `${key}. ${option.textZh}` : key;
+    }).join("；");
+  }
+
   function submitExam() {
     clearInterval(state.timer);
     state.timer = null;
@@ -279,7 +298,11 @@
       const answered = hasAnswer(answer);
       const statusClass = answered ? (isAnswerCorrect ? "is-correct" : "is-wrong") : "is-unanswered";
       const statusText = answered ? (isAnswerCorrect ? "回答正确" : "回答错误") : "未作答";
-      return `<article class="result-card ${statusClass}"><h3><span>${number}. ${typeLabels[question.type]}</span><span class="result-status">${statusText}</span></h3><p>${escapeHtml(question.prompt)}</p><div class="answer-pair"><div class="your-answer"><strong>你的答案</strong><br>${escapeHtml(answerText(question, answer, "未作答"))}</div><div class="right-answer"><strong>正确答案</strong><br>${escapeHtml(answerText(question, question.type === "true_false" ? String(question.answer) : question.answer.split(""), ""))}</div></div></article>`;
+      const correctAnswer = question.type === "true_false" ? String(question.answer) : question.answer.split("");
+      const chineseReview = question.promptZh ? `<p class="question-translation"><strong>题目中文：</strong>${escapeHtml(question.promptZh)}</p>` : "";
+      const yourAnswerZh = question.promptZh ? `<br><span class="answer-translation">${escapeHtml(hasAnswer(answer) ? answerTextZh(question, Array.isArray(answer) ? answer : [answer]) : "未作答")}</span>` : "";
+      const correctAnswerZh = question.promptZh ? `<br><span class="answer-translation">${escapeHtml(answerTextZh(question, correctAnswer))}</span>` : "";
+      return `<article class="result-card ${statusClass}"><h3><span>${number}. ${typeLabels[question.type]}</span><span class="result-status">${statusText}</span></h3><p>${escapeHtml(question.prompt)}</p>${chineseReview}<div class="answer-pair"><div class="your-answer"><strong>你的答案</strong><br>${escapeHtml(answerText(question, answer, "未作答"))}${yourAnswerZh}</div><div class="right-answer"><strong>正确答案</strong><br>${escapeHtml(answerText(question, correctAnswer, ""))}${correctAnswerZh}</div></div></article>`;
     };
     const wrongSummary = wrong.length ? wrong.map(resultCard).join("") : '<div class="wrong-empty">本次没有答错题目。</div>';
     app.innerHTML = `<div class="app-shell">${topbar("")}
