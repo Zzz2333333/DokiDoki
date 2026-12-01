@@ -66,10 +66,10 @@
     app.innerHTML = `<section class="welcome-screen">
       <div class="welcome-shade" aria-hidden="true"></div>
       <div class="welcome-content">
-        <p class="welcome-kicker">工会知识题库</p>
+        
         <h1 class="welcome-title">Doki</h1>
         <button class="welcome-button" data-action="enter">
-          <span>Doki的答题训练小助手</span><span class="welcome-arrow" aria-hidden="true">&#8594;</span>
+          <span>答题训练小助手</span><span class="welcome-arrow" aria-hidden="true">&#8594;</span>
         </button>
       </div>
     </section>`;
